@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>ZX Spectrum Loaders, Reverse-Engineered</title>
+<meta name="author" content="4RCH4N63L-1111">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ====================================================================== COVER -->
+<section class="cover">
+  <div class="kicker">ZX Spectrum &middot; Tape protection &middot; 1983&ndash;1991</div>
+  <h1>ZX Spectrum Loaders,<br>Reverse-Engineered</h1>
+  <p class="sub">Why software houses protected their cassettes, how more than thirty protected loaders read, decrypt and
+  guard their games, and how each of them can be defeated.</p>
+  <div class="stripes">
+    <div style="background:#d40000;width:74mm"></div>
+    <div style="background:#d4d400;width:66mm"></div>
+    <div style="background:#00d400;width:58mm"></div>
+    <div style="background:#00d4d4;width:50mm"></div>
+  </div>
+  <div class="author">
+    <img src="../assets/avatar.jpg" alt="GitHub avatar of 4RCH4N63L-1111">
+    <div class="who">
+      <div class="label">Author</div>
+      <div class="name">4RCH4N63L-1111</div>
+      <div class="gh">github.com/4RCH4N63L-1111</div>
+    </div>
+  </div>
+  <div class="date">December 2026</div>
+</section>
+
+<!-- ====================================================================== CONTENTS -->
+<section class="toc">
+  <h1>Contents</h1>
+  <ol>
+    <li class="part">Part 1 &mdash; Background</li>
+    <li>1. Why the loaders were written</li>
+    <li>2. How the Spectrum loads a tape</li>
+    <li>3. The protection toolbox</li>
+    <li>4. How protection is defeated</li>
+    <li class="part">Part 2 &mdash; The loaders</li>
+    <li>Speedlock</li>
+    <li>Speedlock Associates</li>
+    <li>Alkatraz</li>
+    <li>Bleepload</li>
+    <li>Softlock</li>
+    <li>Cyberload</li>
+    <li>Power-Load 48</li>
+    <li>Elite Uni-Loader</li>
+    <li>Gargoyle / FTL loader</li>
+    <li>Gremlin Turbo and Gremlin 2</li>
+    <li>D. G. Cooke: Search Loader and MultiLoad</li>
+    <li>Hewson Chip Factory loader</li>
+    <li>Hewson Slowload</li>
+    <li>Paul Owens Protection System</li>
+    <li>Digital Integration loader</li>
+    <li>Dinaload and Poliload</li>
+    <li>Players 1 and Players 2</li>
+    <li>Novaload 48 and LazerLoad 48</li>
+    <li>Busy soft loader</li>
+    <li>Mikro-Gen loader and Hyper-Loading</li>
+    <li>Microsphere loader</li>
+    <li>Micromega</li>
+    <li>Software Projects loader</li>
+    <li>Jet-Load</li>
+    <li>Flash Load</li>
+    <li>The Edge</li>
+    <li>UnilODE</li>
+    <li>Haxpoc-Lock</li>
+    <li>Injectaload and Excelerator</li>
+    <li>Really-quite-fast loader</li>
+    <li>Zydroload</li>
+    <li class="part">Part 3 &mdash; Beyond the tape</li>
+    <li>Lenslok, code books and security cards</li>
+    <li>Summary table</li>
+    <li>Sources and further reading</li>
+  </ol>
+</section>
+
+<!-- ====================================================================== PART 1 -->
+<h1>Part 1 &mdash; Background</h1>
+
+<h2>1. Why the loaders were written</h2>
+
+<p>The ZX Spectrum, launched by Sinclair Research in April 1982, stored its software on ordinary audio cassettes. That
+made the machine cheap, and it made its software cheap to copy. Every Spectrum owner already had the equipment a
+pirate needed: a cassette recorder, a blank C60 and, in many homes, a hi-fi with two tape decks that could copy a game
+in a couple of minutes. A game recorded with the Spectrum's own ROM loader is just a sound, and copying a sound from
+one tape to another reproduces it perfectly well.</p>
+
+<p>For the computer itself it was even easier. The standard tape format announces each file with a 17-byte header that
+gives its name, type, length and load address. "Header readers" printed that information; tape copier programs such as
+the <em>Lerm Tape Copier</em> (version 4.2 was on sale in 1983) loaded every block into memory and saved it out again, and
+anyone could type <code>MERGE ""</code> to stop a BASIC loader from running, list it, and see exactly where the machine
+code went and where it started. From there, publishing "pokes" for infinite lives in the magazines, or running off a
+few dozen copies for the school playground, was trivial.</p>
+
+<p>The British games industry of 1983&ndash;84 was made of small companies selling games for &pound;5.95 to &pound;9.95, and
+copying was widely seen as a real threat to their sales. The music industry's "Home Taping Is Killing Music" campaign
+of the early 1980s set the tone, and in 1984 the Federation Against Software Theft (FAST) was founded in the UK to fight
+software copyright infringement. Publishers looked for technical answers of their own, and the cassette loader &mdash;
+the first piece of code a customer's machine runs &mdash; was the obvious place to put them.</p>
+
+<p>The loaders described in this document had three goals, in varying proportions:</p>
+<ul>
+  <li><strong>Stop copying.</strong> Record the game in a form that a tape-to-tape copy or a copier program could not
+  reproduce: non-standard speeds, missing headers, unusual pulses, tones the loader measures, blocks that only make sense
+  in a particular order.</li>
+  <li><strong>Stop hacking.</strong> Hide the game from anyone trying to break into it: loaders that decrypt themselves
+  in many layers, keys taken from the Z80's refresh register so that single-stepping or patching changes the result,
+  checksums over the loader so that a modified copy crashes, and BASIC tricks that make the listing lie.</li>
+  <li><strong>Load faster.</strong> The ROM loads at about 1,500 bits per second; a 48K game takes more than four minutes.
+  A "turbo" loader at twice the speed halved that, which was a selling point in itself and, conveniently, also defeated
+  copying hardware and software that expected standard timings.</li>
+</ul>
+
+<p>What followed was an arms race. Each new scheme was answered by new versions of the copiers (Lerm's later Tape Utility
+manuals list conversion routines for Speedlock 1 and 2 by name), by hacking columns in the magazines, and by
+the publishers' next scheme. Some schemes were written once by a games company for its own titles; others, most famously
+Speedlock, were sold as a service to many publishers. By the end of the decade a typical full-price Spectrum game was
+protected by an encrypted loader of several kilobytes that took longer to analyse than the game took to play.</p>
+
+<p>Today these tapes are history, and the protection is a problem of a different kind: a game that can only be loaded from
+a tape image cannot be copied to a +3 disk, a DivMMC card or any other modern storage. Understanding the loaders is the
+first step to preserving the games in a form people can still use. That is the purpose of this document.</p>
+
+<h2>2. How the Spectrum loads a tape</h2>
+
+<p>Every scheme in Part 2 is a variation on the Spectrum's own loader, so it helps to know that first. The Z80 runs at
+3.5&nbsp;MHz, and all timings below are in T-states (clock cycles, 1&nbsp;T = 0.2857&nbsp;&micro;s). The ULA presents the
+signal from the cassette as bit 6 of input port <code>FE</code> (the "EAR" bit); software sees only the moments when that
+bit changes, called <em>edges</em>.</p>
+
+<table>
+<tr><th>Part of a block</th><th>Standard ROM timing</th><th>Purpose</th></tr>
+<tr><td>Pilot tone</td><td>pulses of 2168&nbsp;T; 8063 pulses before a header, 3223 before data</td><td>lets the loader lock on; the border flashes red and cyan</td></tr>
+<tr><td>Sync</td><td>one pulse of 667&nbsp;T, one of 735&nbsp;T</td><td>marks the end of the pilot</td></tr>
+<tr><td>Data bits</td><td>a "0" is two pulses of 855&nbsp;T, a "1" two pulses of 1710&nbsp;T</td><td>the data, most significant bit first; the border shows blue and yellow stripes</td></tr>
+<tr><td>Flag byte</td><td><code>00</code> for a header, <code>FF</code> for data</td><td>first byte of every block</td></tr>
+<tr><td>Parity byte</td><td>XOR of all the bytes</td><td>last byte of every block; a mismatch gives "R Tape loading error"</td></tr>
+</table>
+
+<p>The ROM routine <code>LD-BYTES</code> at address <code>0556</code> does the work. Its inner routine <code>LD-EDGE</code>
+(at <code>05E3</code>/<code>05E7</code>) waits in a counting loop until the EAR bit changes, and the count it reaches tells
+long pulses from short ones. A program is normally saved as a header block plus a data block, and loaded by a short BASIC
+program with <code>LOAD "" CODE</code> and <code>RANDOMIZE USR</code>.</p>
+
+<p>Because the ROM loader is so simple, a protected loader only has to change a few things to become incompatible with
+it: the timing constants in its own copy of <code>LD-EDGE</code>, the flag byte, the pilot length, or the order and size
+of the blocks. Most of the schemes in this document began life as exactly that &mdash; a copy of the ROM routine with
+different numbers &mdash; and added encryption on top.</p>
+
+<h2>3. The protection toolbox</h2>
+
+<p>The same handful of ideas appears again and again. They are listed here once, so that the chapters in Part 2 can
+refer to them.</p>
+
+<h3>Non-standard recording</h3>
+<ul>
+  <li><strong>Turbo speeds.</strong> Bit timings of 426&ndash;735&nbsp;T instead of 855&nbsp;T (1.2&ndash;2 times faster).</li>
+  <li><strong>Headerless blocks</strong> with unusual flag bytes (<code>07</code>, <code>19</code>, <code>84</code>,
+  <code>98</code>, <code>99</code>, <code>E9</code>), or with no flag byte at all.</li>
+  <li><strong>Unusual pilots and syncs.</strong> Very short pilots (11&ndash;250 pulses), single sync pulses, or a
+  tone broken by pulse pairs that the loader counts and checks.</li>
+  <li><strong>Many small blocks</strong> (hundreds of blocks of 36&ndash;300 bytes), or one enormous block that fills
+  all of memory from <code>4000</code> to <code>FFFF</code>.</li>
+  <li><strong>Pulse-pair timing.</strong> Some loaders measure a low and a high pulse together, so a recording with
+  the signal "upside down" &mdash; easily produced by copying &mdash; reads every byte one bit out of step.</li>
+</ul>
+
+<h3>Encryption and anti-hacking tricks</h3>
+<ul>
+  <li><strong>XOR decryption loops.</strong> The simplest form: <code>LD A,(HL); XOR key; LD (HL),A; INC HL</code> over
+  the loader or the game.</li>
+  <li><strong>The refresh register as a key.</strong> The Z80's <code>R</code> register increases by one with every
+  instruction fetch. A decrypter that does <code>LD A,R; XOR (HL); LD (HL),A</code> produces the right bytes only if it is
+  run exactly as written, uninterrupted. Add a breakpoint, step through it in a monitor, or change a single instruction,
+  and every following byte decrypts to garbage.</li>
+  <li><strong>Many layers.</strong> Each decrypter reveals the next one, often dozens deep, so that the real loader is
+  never present in readable form until the moment it runs.</li>
+  <li><strong>Checksums over the loader</strong> and over memory, so that a patched loader (one that, for example, returns
+  to BASIC instead of starting the game) refuses to work.</li>
+  <li><strong>Keys taken from the machine.</strong> Decryption keys summed from the screen, from the ROM itself, or read
+  from the "floating bus" (an unused input port that returns whatever the video chip is fetching at that moment).
+  Such a loader works only on the exact machine it was written for &mdash; which is why many originals fail on the
+  later +2 and +3.</li>
+  <li><strong>Deceptive BASIC.</strong> Line 0 (which cannot be edited), lines whose stated length is zero so that machine
+  code hides inside them, numbers whose printed form differs from their stored binary value (a listing that shows
+  <code>RANDOMIZE USR 35345</code> but actually calls 23775), and addresses computed from system variables at run time
+  (<code>RANDOMIZE USR ((PEEK 23635+256*PEEK 23636)+59)</code>).</li>
+  <li><strong>Stack and memory tricks.</strong> Moving the stack pointer into the code being loaded, loading over the
+  system variables or the printer buffer, and leaving no free byte of RAM in which a hacker's routine could live.</li>
+</ul>
+
+<h2>4. How protection is defeated</h2>
+
+<p>There are two fundamentally different ways to defeat a protected loader. Both appear in each chapter of Part 2.</p>
+
+<h3>The classic way: reading the code</h3>
+<p>This is how the magazine hackers of the 1980s worked, and it is how the schemes were understood in the first
+place.</p>
+<ol>
+  <li><strong>Get control before the loader does.</strong> Load the BASIC with <code>MERGE ""</code> (or a header reader),
+  so that it does not auto-run, and find where its machine code starts.</li>
+  <li><strong>Peel the decrypters.</strong> Disassemble the first decrypter, run it (or a copy of it) with the same
+  register values, and repeat for each layer. For a refresh-register decrypter the copy must reproduce the exact
+  sequence of <code>R</code> values, either by running the original code untouched and stopping it after the loop,
+  or by computing the values by hand.</li>
+  <li><strong>Find the end of the loader.</strong> Locate the instruction that finally jumps into the game, usually a
+  <code>JP</code>, <code>RET</code> or <code>JP (HL)</code> after the last block, and replace it with a jump back to the
+  hacker's own code.</li>
+  <li><strong>Save the result.</strong> With the game in memory and the loader out of the way, save the memory with the
+  ROM's <code>SA-BYTES</code> routine as ordinary blocks, and write a short BASIC loader that loads them and calls the
+  start address &mdash; restoring any registers, interrupt mode and stack pointer the game expects.</li>
+</ol>
+<p>The method is exact but slow, and it has to be repeated for every variant. Checksums and refresh-register keys exist
+precisely to make step 3 hard.</p>
+
+<h3>The modern way: emulate, watch, capture</h3>
+<p>An emulator does not need to understand a loader at all. It can simply let the loader run on an emulated Spectrum,
+fed with the original tape signal at the correct speed, and watch what happens. This is the approach of the author's
+open-source converter <strong>ZX-Deprotect</strong> (github.com/4RCH4N63L-1111/ZX-Deprotect), on which the technical
+details in this document are based:</p>
+<ol>
+  <li><strong>Run the original.</strong> The emulated machine boots, types <code>LOAD ""</code> and plays the tape in
+  real time. The loader decrypts itself, reads its blocks and checks its sums exactly as on real hardware; refresh-register
+  keys, floating-bus reads and memory checksums all produce the values they would on a real 48K Spectrum.</li>
+  <li><strong>Find the start of the game.</strong> The emulator records which memory has ever been executed. When the
+  tape has stopped and the CPU enters code it has never run before &mdash; and stays away from the loader for several
+  seconds &mdash; that is the start of the game.</li>
+  <li><strong>Capture.</strong> At that moment memory, registers, interrupt mode and stack are taken as a snapshot.</li>
+  <li><strong>Rewrite.</strong> The memory is written out as standard ROM-speed blocks with an ordinary BASIC loader. Game
+  data that overlaps the BASIC area or the system variables is stored elsewhere and moved into place by a small
+  relocator, which then restores the registers and jumps to the start address.</li>
+  <li><strong>Verify.</strong> The new tape is loaded again through the real ROM, and must reach the start address with
+  identical code. It is then run in 48K mode and in 128 mode on emulated +2 and +3 machines, and must behave like the
+  original.</li>
+</ol>
+<p>The emulator approach defeats every encryption trick in Section 3 without analysing it, because it never interferes
+with the loader. What it cannot do on its own is decide <em>which</em> moment is the start of the game when the loader is
+unusual, answer a question the loader asks (a password, a Lenslok code), or deal with a game that goes back to the tape
+while it runs. Those are the places where the chapters below describe specific measures.</p>
+
+<!-- ====================================================================== PART 2 -->
+<h1 class="pagebreak">Part 2 &mdash; The loaders</h1>
+
+<p>Each chapter gives the loader's year and author where they are known (from text inside the loader itself, from the
+games' credits, or from published histories; "not known" means no reliable source was found), the publishers and games
+that used it, how it records and protects the game, and how it is defeated. The timings come from measurements of the
+original tapes.</p>
+
+<!-- ---------------------------------------------------------------- SPEEDLOCK -->
+<section class="loader">
+<h2>Speedlock</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>1984 to about 1990 (seven types)</dd>
+  <dt>Author</dt><dd>David Aubrey-Jones (the early stubs read "Software by David Aubrey Jones 1984"), with David Looker;
+  later sold as Speedlock Associates</dd>
+  <dt>Used by</dt><dd>Ocean and Imagine, US Gold, Virgin, Hewson, Erbe and many other publishers; first on Ocean's
+  <em>Daley Thompson's Decathlon</em> (1984)</dd>
+</dl>
+<p>Speedlock was the most widely used protection system on the Spectrum, sold to publishers rather than written for one
+company's games. It is recognised by its loading sound and its border of fine blue and black stripes. Over its life it
+went through seven distinct types, numbered here as in the World of Spectrum and ZXDB catalogues (Jon North's "How to
+Hack" articles in <em>Your Sinclair</em> used a different numbering: his Speedlock 2 is type 4 below, Speedlock 3 is
+type 5, and Speedlocks 4&ndash;7 are type 7).</p>
+
+<table>
+<tr><th>Type</th><th>Recognised by</th></tr>
+<tr><td>1</td><td>BASIC stub of 829&ndash;922 bytes without text (<em>Decathlon</em>, <em>Beach Head</em>), or 1423&ndash;1564 bytes
+reading "Protected by SPEEDLOCK"</td></tr>
+<tr><td>2</td><td>the same text in a stub of 1772&ndash;1789 bytes; the game loads in several stages</td></tr>
+<tr><td>3</td><td>a short BASIC, then a CODE block of about 6900 bytes whose decrypters start <code>LD B,n; LD HL,nn; LD A,(HL); XOR B; LD B,A</code></td></tr>
+<tr><td>4</td><td>as type 3, with a different tape loop (the delay before each edge is <code>LD A,16</code>, reached by a <code>CALL</code>)</td></tr>
+<tr><td>5</td><td>as type 4, with a CODE block of about 8100 bytes, a 268-byte parameter block and bits of 564/1129&nbsp;T</td></tr>
+<tr><td>6</td><td>type 5's loader at a lower speed (bits 714/1428 or 753/1506&nbsp;T)</td></tr>
+<tr><td>7</td><td>a single BASIC block whose line is <code>RANDOMIZE USR ((PEEK 23635+256*PEEK 23636)+59)</code>, then decrypters keyed on <code>R</code></td></tr>
+</table>
+
+<h4>How it works</h4>
+<p>A short BASIC program carries the first stage in machine code. In the later types the stub is unreadable in a
+listing: the start address is computed from the <code>PROG</code> system variable, so the code runs wherever BASIC
+happens to be. The first stage decrypts the next in a chain of loops, first with simple XOR keys and in later types with
+keys taken from the refresh register. The final loader is a heavily modified copy of the ROM routine with its own edge
+loop (type 7: <code>LD A,16 &hellip; IN A,(FE); RRA; XOR C; AND 20</code>).</p>
+<p>The tape is just as unusual. Types 4 and 5 play about 24 seconds of a tone broken by pulse pairs between the stub and the
+first turbo block, and the loader listens to it. Later types load a short <em>parameter block</em> that tells the
+loader where the following stages go, and check that block's edges statistically (the number of edges in successive
+windows must stay nearly constant), so a copy with a wobbling tape speed fails. The game itself arrives in turbo blocks
+with no headers and, in type 7, in stages separated by tiny three-byte blocks.</p>
+
+<h4>How it is defeated</h4>
+<p><strong>Classic:</strong> stop the BASIC, then let each decrypter run untouched and intercept it after the loop,
+layer by layer, until the final loader appears; then replace its final jump into the game. Because the keys come from
+<code>R</code>, the decrypters must not be stepped or modified, only run. This was the subject of many magazine
+articles, one Speedlock type at a time.<br>
+<strong>Emulation:</strong> Speedlock needs no special treatment beyond correct timing: the decrypters, the
+pulse-pair lead-in and the parameter-block check all behave as on a real machine. The difficulties are in the tape
+images, not the loader. Some images have lost the lead-in tone (it is restored), or carry a few stray bits after a short
+stage block that a real tape would not have (they are trimmed). Speedlock's later types load 128K games into the extra
+RAM banks, and those are captured bank by bank.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- SPEEDLOCK ASSOCIATES -->
+<section class="loader">
+<h2>Speedlock Associates</h2>
+<dl class="facts">
+  <dt>Year</dt><dd>1987&ndash;88 (the loader carries "(c) 1987 Speedlock Associates"; the game is from 1988)</dd>
+  <dt>Author</dt><dd>Speedlock Associates</dd>
+  <dt>Used by</dt><dd>Virgin Games: <em>Dan Dare II: Mekon's Revenge</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>A single 713-byte BASIC block carries Speedlock type 7's computed <code>RANDOMIZE USR</code> line and
+refresh-register decrypters, but in a much shorter stub than type 7's 2,400&ndash;5,800 bytes. The loader lands at
+<code>D000</code> and is otherwise the type 7 loader, with the same edge loop and the same pulse-sequence lead-in check.
+The tape contains dummy and 18-byte check blocks (bits 555/1110&nbsp;T), then the game in type 7's style of stages. The
+first turbo block (5536 bytes, loaded to <code>F000</code>) is decrypted in six passes, and only then contains the text
+"(c) 1987 Speedlock Associates". That text cannot be found on the tape itself.</p>
+<h4>How it is defeated</h4>
+<p>As for Speedlock type 7. It is recognised by its short stub, because the copyright text is encrypted.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- ALKATRAZ -->
+<section class="loader">
+<h2>Alkatraz</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>Version 1: January 1986 (stub dated 1986, one dated 1988); version 2 ("Alkatraz 2"): 1990&ndash;91</dd>
+  <dt>Authors</dt><dd>Antony Dunmore, James Wood and John Bayliffe (named in the version 1 stub)</dd>
+  <dt>Used by</dt><dd>US Gold and its labels and re-releases (Kixx, Americana): <em>720&deg;</em>, <em>Artura</em>, <em>Legend of Kage</em>,
+  <em>Saracen</em>, <em>Human Killing Machine</em>, <em>4x4 Off-Road Racing</em>; version 2: <em>Outrun Europa</em>, <em>Gauntlet III</em>,
+  <em>Shadow Dancer</em></dd>
+</dl>
+<h4>How it works</h4>
+<p><strong>Version 1</strong> announces itself in the BASIC stub with the text "ALKATRAZ PROTECTION SYSTEM &hellip; JANUARY
+1986" and the three authors' names, then loads a few large turbo blocks with an unusual sync (462/693&nbsp;T) and bits of
+about 626/1068&nbsp;T. These are deliberately unequal, not the usual 1:2 ratio.</p>
+<p><strong>Version 2</strong> hides everything. Its 1080-byte BASIC lists as <code>RANDOMIZE USR 35345</code> but really
+calls 23775 (the stored binary number differs from the printed one). There, <code>DI; LD SP,5CCB; LD C,key;
+LD HL,5CF3; LD DE,0480</code> and an XOR loop decrypt 1152 bytes of loader with a one-byte key that differs per game.
+The decrypted loader copies itself up in memory and loads the game as turbo blocks (bits 564/1129&nbsp;T), each preceded
+by a 13-byte header block with flag <code>E9</code>. The decrypted code still contains fragments of the original assembler
+source, such as "CASSETTE VERSION OF LOADER".</p>
+<h4>How it is defeated</h4>
+<p>Version 2's single-byte XOR is easily reversed once the key at the start of the code is known. The decrypted loader
+can then be read directly. In an emulator both versions convert without special treatment. All the version 2 games are
+multi-loads that read their levels from tape during play (<em>Outrun Europa</em> loads 21,143 of 148,960 bytes before
+the game starts), so a single-file conversion is not possible for them.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- BLEEPLOAD -->
+<section class="loader">
+<h2>Bleepload</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>mid to late 1980s</dd>
+  <dt>Author</dt><dd>Not known for the Spectrum version. The name was given retrospectively to the most common of
+  Telecomsoft's loaders; Melvyn Wright composed Firebird's loading music on other machines.</dd>
+  <dt>Used by</dt><dd>Firebird (Telecomsoft): <em>Bubble Bobble</em>, <em>I, Ball</em>, <em>Zolyx</em>, <em>Samurai Warrior</em> and many others</dd>
+</dl>
+<h4>How it works</h4>
+<p>Bleepload records the game as a long series of short blocks, typically around 190 of them, most between 250 and
+300 bytes long. They are recorded at ROM bit timings (856/1712&nbsp;T) but without ROM headers. The loader sits high in
+memory (<code>FAxx</code>), counts the blocks on screen in hexadecimal, and fits each block into place, often including
+the printer buffer (<code>5B00&ndash;5BFF</code>). A copier must reproduce every block and every gap. Some games
+(<em>Bubble Bobble</em>) carry on loading while the title sequence runs.</p>
+<h4>How it is defeated</h4>
+<p>Because each block is short and recorded at a standard speed, the loader itself is the main obstacle, and an
+emulator simply runs it. Two details matter. First, the games often keep code in the printer buffer and fill the rest
+of RAM, which leaves no room for a relocator. That part is then written as a separate block that the new BASIC loads
+directly. Second, a game that is still loading when the tape ends has no single clean start point. Such a game is
+captured as a snapshot a few seconds after the tape ends, at a moment when the CPU is running in RAM.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- SOFTLOCK -->
+<section class="loader">
+<h2>Softlock</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>Type 1: 1984&ndash;85; type 2: 1988</dd>
+  <dt>Author</dt><dd>Not known</dd>
+  <dt>Used by</dt><dd>Type 1: Firebird (<em>Elite</em> 48K, <em>Rasputin</em>), Ariolasoft (<em>Skyfox</em>), <em>Chimera</em>,
+  <em>Willow Pattern</em> and others; type 2: Electronic Arts (<em>PHM Pegasus</em>)</dd>
+</dl>
+<h4>How it works</h4>
+<p><strong>Type 1</strong> hides machine code in BASIC line 0. The code sums the screen to get its decrypter's key, so
+the loading screen is part of the key and a cracked copy with a different picture fails. It copies a version of
+<code>LD-BYTES</code> to <code>FF00</code> with faster timing (bits 673/1346&nbsp;T), loads 7170 bytes at the screen,
+and then reads a series of 4-byte blocks, each giving an address and a length, each followed by its data.
+Jon North described it in his "How to Hack" series (<em>Your Sinclair</em> issue 64).</p>
+<p><strong>Type 2</strong> loads a self-decrypting CODE block "SOFTLOCK (c)" into the printer buffer and a 38-byte
+turbo block. The game then follows in ROM-speed blocks that are XORed with values read by <code>IN C,(C)</code> from
+port <code>005F</code>. That port is not connected on a 48K Spectrum, so it returns whatever the ULA is reading from the
+screen at that moment: the "floating bus". Loading therefore depends on the exact position of the TV beam.</p>
+<h4>How it is defeated</h4>
+<p>For type 1, keep the loading screen intact and let the screen-sum decrypter run. For type 2, an emulator must
+reproduce the floating-bus value at exactly that instruction (it must read <code>FF</code>); after that the game loads
+normally. The resulting TAP no longer reads port <code>5F</code>, so it also loads on the +2 and +3, which have no
+floating bus.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- CYBERLOAD -->
+<section class="loader">
+<h2>Cyberload</h2>
+<dl class="facts">
+  <dt>Version</dt><dd>1.1</dd>
+  <dt>Author</dt><dd>Adrian Singh (the loader reads "Cyberlode V1.1 Adrian Singh")</dd>
+  <dt>Used by</dt><dd>Silverbird: <em>Cauldron</em>, <em>Cauldron II</em>, <em>The Sacred Armour of Antiriad</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>BASIC loads a CODE block "Loader" of 1213 bytes at 8192, which carries the author's text, then a 1002-byte block with
+flag <code>07</code>. The game follows as one 55,024-byte block at ROM bit timing, ending with a byte of only 6 bits.</p>
+<h4>How it is defeated</h4>
+<p>The loader is a single custom block reader with no layered encryption. It converts in an emulator without special
+handling.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- POWER-LOAD -->
+<section class="loader">
+<h2>Power-Load 48</h2>
+<dl class="facts">
+  <dt>Year</dt><dd>1984 (from the stub: "POWER-LOAD48 BY INCENTIVE SOFTWARE TAG 1984")</dd>
+  <dt>Author</dt><dd>Incentive Software; the stub is signed "TAG"</dd>
+  <dt>Used by</dt><dd>Incentive, Mirrorsoft and many Argus Press labels (Beyond, Quicksilva, Starlight, Mind Games),
+  MC Lothlorien, Prism and others</dd>
+</dl>
+<h4>How it works</h4>
+<p>About 500 bytes of BASIC load a 402-byte ROM-speed block with flag <code>07</code>, which holds the loader in
+encrypted form. The rest is one continuous turbo stream with no gaps between its parts: a block with flag <code>84</code>
+holding the 6144-byte screen bitmap, the 768 bytes of attributes, 1240 bytes of code and then the main block. Its bits
+are 426/853&nbsp;T, exactly twice ROM speed, with a pilot of 2165&nbsp;T and an even 714/714&nbsp;T sync. Some releases
+record the same scheme at ROM speed.</p>
+<h4>How it is defeated</h4>
+<p>Once the 402-byte loader is decrypted it is a plain fast loader, and the game can be saved from memory after it
+finishes. In an emulator it needs no special treatment. One practical problem is tape images that contain the
+whole program twice (a backup copy on the same side). The second copy is recognised and ignored.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- ELITE -->
+<section class="loader">
+<h2>Elite Uni-Loader</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>mid to late 1980s</dd>
+  <dt>Author</dt><dd>Not known (Elite Systems)</dd>
+  <dt>Used by</dt><dd>Elite Systems and its re-releases (Encore, Hit-Pak, MCM, Zafi Chip): <em>Bomb Jack II</em>, <em>Batty</em>,
+  <em>Ikari Warriors</em>, <em>Airwolf II</em>, <em>Battleships</em>, <em>3DC</em>, <em>Great Gurianos</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>A BASIC program loads a CODE block of about 800 bytes (named "xxxLoad", usually at <code>FCxx</code>), which then
+reads headerless ROM-speed blocks numbered by their flag byte: <code>80</code> for the 6912-byte screen, then
+<code>81</code>, <code>82</code>, &hellip; for 4096-byte pieces of the game, with long pauses between them. It is easy to
+recognise by its border, which cycles through all eight colours as it loads.</p>
+<h4>How it is defeated</h4>
+<p>The protection lies only in the numbering and the missing headers. A copier that reproduces the flag bytes, or an
+emulator that runs the loader, gets the whole game.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- GARGOYLE -->
+<section class="loader">
+<h2>Gargoyle / FTL loader</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>1986&ndash;88</dd>
+  <dt>Author</dt><dd>Gargoyle Games (individual author not known)</dd>
+  <dt>Used by</dt><dd>Gargoyle Games (<em>Heavy on the Magick</em>, <em>Lightforce</em>) and its label Faster Than Light
+  (<em>Hydrofool</em>, <em>Shockway Rider</em>, <em>Samurai Dawn</em>); Gargoyle's <em>Thundercats</em> and <em>Super Trux</em> for Elite</dd>
+</dl>
+<h4>How it works</h4>
+<p>A ROM-speed BASIC loads a CODE block "L" of 800&ndash;1000 bytes at <code>F230</code> onwards. That loader reads
+headerless blocks with flag <code>99</code>, using the ROM's pilot and sync timing but faster bits: 829/1658&nbsp;T on
+the FTL games and 634/1268&nbsp;T on <em>Heavy on the Magick</em>. <em>Hydrofool</em> loads all of memory from
+<code>4000</code> to <code>FFFF</code> in a single 49,154-byte block, and 128K-aware titles such as <em>Thundercats</em>
+load RAM banks. Gargoyle's earlier games (<em>Tir na Nog</em>, <em>Dun Darach</em>, <em>Marsport</em>) use the plain ROM
+loader.</p>
+<h4>How it is defeated</h4>
+<p>There is no cipher to remove. The difficulty is that games such as <em>Hydrofool</em> fill memory completely and
+<em>Thundercats</em> keeps code inside the screen area, so the rewritten loader must restore every byte and load the screen
+last (otherwise the ROM's "Bytes:" messages overwrite code in the bottom lines).</p>
+</section>
+
+<!-- ---------------------------------------------------------------- GREMLIN -->
+<section class="loader">
+<h2>Gremlin Turbo and Gremlin 2</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>Gremlin Turbo 1985&ndash;86; Gremlin 2 about 1987</dd>
+  <dt>Author</dt><dd>Gremlin Graphics (individual author not known)</dd>
+  <dt>Used by</dt><dd>Gremlin Turbo: <em>Monty on the Run</em>, <em>Bounder</em>, <em>Trailblazer</em>, <em>Jack the Nipper</em>,
+  <em>Way of the Tiger</em>, <em>Future Knight</em> and others; Gremlin 2: <em>MASK</em>, <em>Basil the Great Mouse Detective</em></dd>
+</dl>
+<h4>How it works</h4>
+<p><strong>Gremlin Turbo</strong> is a ROM-speed stub followed by flag-<code>FF</code> turbo blocks at roughly double
+speed (bits about 460/920&nbsp;T). The stub's edge loop has its own constants, which also identify it: <code>LD A,0A</code>,
+<code>LD B,9C</code>/<code>C9</code> and <code>LD A,E5; CP B; RL L</code>.</p>
+<p><strong>Gremlin 2</strong> drops the flag byte, uses a pilot of only about 1,020 pulses, odd sync pairs and bits of
+560&ndash;670&nbsp;T. <em>Basil</em>'s loader times a low and a high pulse as a pair and calibrates itself on 32
+bytes of <code>55</code>. If the recording is inverted (as copies and tape transfers often are), it pairs the wrong
+pulses and reads every byte one bit late.</p>
+<h4>How it is defeated</h4>
+<p>Gremlin Turbo is a straightforward fast loader. Gremlin 2's pulse-pair timing is the real protection: a transfer
+must preserve the signal's polarity and the exact pilot length. An emulator can simply try the signal both ways up, and
+evens out pilot tones whose pulse counts have been changed by imperfect transfers.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- COOKE -->
+<section class="loader">
+<h2>D. G. Cooke: Search Loader and MultiLoad</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>Search Loader 1985; MultiLoad 1987 and 1988</dd>
+  <dt>Author</dt><dd>David G. Cooke (the code is signed "(C) D.G.COOKE 1987!" and "COPYRIGHT D.G.COOKE 1988!"), working
+  with Steve Marsden</dd>
+  <dt>Used by</dt><dd>Search Loader: Hewson (<em>Ranarama</em>, <em>City Slicker</em>, <em>Technician Ted &ndash; The Megamix</em>),
+  Gremlin (<em>The Final Matrix</em>), Firebird (<em>Costa Capers</em>); MultiLoad: Gremlin (<em>Deflektor</em>, <em>Blood
+  Brothers</em>), Activision (<em>Pac-Land</em>)</dd>
+</dl>
+<h4>How it works</h4>
+<p>A BASIC program of about 414 bytes runs code hidden after its line (<code>0 RANDOMIZE USR (PEEK 23641+256*PEEK 23642+4)</code>,
+an address computed from the <code>E_LINE</code> system variable). The code is signed by the author and loads the
+game as one long block with flag <code>19</code>. The "Search Loader" is the same code signed "COPYRIGHT SEARCH". As its
+name suggests, the MultiLoad version can also find and load later parts of a game. <em>Deflektor</em> sums the screen to make its
+decryption key, so the loading picture must be exact.</p>
+<h4>How it is defeated</h4>
+<p>Let the loader run and capture the game, keeping the screen. <em>Pac-Land</em> tests for 128K memory before it
+starts: on a 48K ROM the loader leaves the upper RAM banks empty but the game still takes its 128K path and resets, so
+it has to be converted on a 128K machine, where it loads completely.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- CHIP FACTORY -->
+<section class="loader">
+<h2>Hewson Chip Factory loader</h2>
+<dl class="facts">
+  <dt>Year</dt><dd>1984</dd>
+  <dt>Authors</dt><dd>Steve Marsden and David Cooke, as "The Chip Factory" (signed "THE CHIP FACTORY BY S.MARSDEN AND D.COOKE
+  COPYRIGHT 1984")</dd>
+  <dt>Used by</dt><dd>Hewson: <em>Technician Ted</em> (and its Rack-It re-release)</dd>
+</dl>
+<h4>How it works</h4>
+<p>A 736-byte BASIC program holds the loader as machine code in a <code>REM</code> statement and starts it with
+<code>RANDOMIZE USR 24114</code>. While the game loads, the screen shows "FEATURING 'TECHNICIAN TED'", little men walking
+back and forth, and a countdown, "TIME TO LOAD &ndash; T MINUS 226". The game itself is a single headerless 36,803-byte
+block at ROM speed.</p>
+<h4>How it is defeated</h4>
+<p>The protection is the headerless block and the custom loader in the REM statement; the speed is standard. Running the
+loader and capturing memory recovers the game. The authors' later loaders (the Search Loader and MultiLoad) grew from
+this one.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- HEWSON SLOWLOAD -->
+<section class="loader">
+<h2>Hewson Slowload</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>1987&ndash;88</dd>
+  <dt>Author</dt><dd>Hewson Consultants (individual author not known)</dd>
+  <dt>Used by</dt><dd>Hewson: <em>Exolon</em>, <em>Zynaps</em>, <em>Nebulus</em>, <em>Cybernoid</em>, <em>Gunrunner</em>,
+  <em>Impossaball</em>, <em>Marauder</em>, <em>Evening Star</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>As the name says, this one is not fast. Every block is at ROM speed with a normal header: a short BASIC, a 768-byte
+CODE block at 64512 (<code>FC00</code>), a 4&ndash;7K block and the main code. The <code>FC00</code> block decrypts
+itself with a chained XOR (<code>LD A,(DE); XOR (HL); LD (HL),A</code>, each byte keyed on its neighbour). The result is a
+copy of <code>LD-BYTES</code> that keeps the border black and draws a block counter with its own digit font.</p>
+<h4>How it is defeated</h4>
+<p>The data is standard, so a copier can copy it. The protection is the self-decrypting loader. Once decrypted, it is
+a ROM loader with a counter, and the game can be captured after the last block.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- PAUL OWENS -->
+<section class="loader">
+<h2>Paul Owens Protection System</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>1989&ndash;90</dd>
+  <dt>Author</dt><dd>Credited to Paul Owens of Ocean</dd>
+  <dt>Used by</dt><dd>Ocean and Imagine: <em>Batman The Movie</em>, <em>Chase HQ</em>, <em>Cabal</em>, <em>Operation Thunderbolt</em>,
+  <em>Rainbow Islands</em>, <em>Red Heat</em>, <em>The Untouchables</em>, <em>Adidas Championship Football</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>Every tape starts with the same 3870-byte BASIC loader block, identical apart from the header, which contains the word
+"CHEBICHEV". The game follows in turbo blocks with flag <code>98</code>: a 514/515-byte block, a 6914/6915-byte
+screen, then the code. The bits are 735/1590&nbsp;T, so a one is 2.16 times a zero rather than exactly twice. That
+small irregularity defeats simple speed-doubling copiers.</p>
+<h4>How it is defeated</h4>
+<p>The emulator runs the loader unchanged. Some games are 128K and continue to stream levels into the RAM banks after
+the main code starts (<em>Operation Thunderbolt</em> loads eight levels); they are captured once everything has loaded.
+The Portuguese releases kept the BASIC and the <code>98</code> blocks but were recorded at ROM speed.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- DI -->
+<section class="loader">
+<h2>Digital Integration loader</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>1985&ndash;88</dd>
+  <dt>Author</dt><dd>Digital Integration (individual author not known)</dd>
+  <dt>Used by</dt><dd><em>Tomahawk</em> (1985), <em>TT Racer</em> (1986), <em>Bobsleigh</em> (1987), <em>ATF</em> (1988)</dd>
+</dl>
+<h4>How it works</h4>
+<p>A 994-byte BASIC program builds the loader itself: it POKEs system variable 23730 and decodes machine code into
+65300&ndash;65535 with a <code>FOR</code> loop. The game is two blocks of 1283 and 49,139 bytes with no flag byte, each
+preceded by an unusual lead-in: a long low tone (about 1,140&ndash;1,210&nbsp;T per pulse), a 256-pulse marker tone at about
+2,100&nbsp;T and a single sync pulse. The loader waits a fixed time after the first edge, then times the marker pulses and
+restarts if anything is out of range.</p>
+<p>These games also use off-tape checks: <em>Tomahawk</em> and <em>TT Racer</em> ask for a Lenslok code, and <em>ATF</em> and
+<em>Bobsleigh</em> for a number from a security card (see Part 3).</p>
+<h4>How it is defeated</h4>
+<p>The loader runs unchanged in an emulator, but the tape images are fragile. One known image has lost the marker
+tone entirely, and it is rebuilt from the pilot's length. A perfectly even emulated pilot can also make the loader's
+fixed delay end on the same bad phase every time, so it restarts for ever; playing the tape 1% slower breaks the
+loop. Removing the Lenslok and code checks is described in Part 3.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- DINAMIC -->
+<section class="loader">
+<h2>Dinaload and Poliload</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>late 1980s</dd>
+  <dt>Author</dt><dd>Dinamic Software (individual author not known)</dd>
+  <dt>Used by</dt><dd>Dinaload: <em>Capit&aacute;n Trueno</em>, <em>Cosmic Sheriff</em>, <em>Freddy Hardest en Manhattan Sur</em>,
+  <em>Satan</em>, <em>Michel Futbol Master</em>, <em>Grand Prix Master</em>; Poliload: <em>Astro Marine Corps</em>, <em>Rescate Atl&aacute;ntida</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>Both Spanish schemes cut the game into hundreds of tiny blocks at ROM bit timing, each with a pilot of only 11&ndash;14
+pulses and about 10&nbsp;ms of silence between them. Dinaload uses blocks of 131 bytes (300&ndash;400 of them) and Poliload
+blocks of 36&ndash;37 bytes (1,600&ndash;2,300 of them). A copier that expects a normal pilot misses nearly every
+block. The two-part games ask for a password from part 1 before part 2 loads ("INTRODUCE LA CLAVE").</p>
+<h4>How it is defeated</h4>
+<p>The emulator reads the tiny blocks like any others. Poliload's part 2 is the one hard case: the converter must stop
+the tape, type the password and restart it at the right moments, or it mistakes the loader waiting for the password for
+the start of the game.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- PLAYERS -->
+<section class="loader">
+<h2>Players 1 and Players 2</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>late 1980s</dd>
+  <dt>Author</dt><dd>Players Software (individual author not known)</dd>
+  <dt>Used by</dt><dd>Players 1: <em>Joe Blade 3</em>, <em>Fernandez Must Die</em>, <em>Cybernation</em>, <em>Shanghai Warriors</em>,
+  <em>Task Force</em>; Players 2: <em>Joe Blade</em>, <em>Andy Capp</em>, <em>Tetris</em>, <em>Thing</em>, <em>Metal Army</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>Both use a short CODE block that decrypts itself with the refresh register:
+<code>XOR A; LD R,A; LD A,R; XOR (HL); LD (HL),A</code>. Players 1's block is 512 bytes at 65024; Players 2's is 448
+bytes at 32768 or 65088 and starts <code>LD HL,FE53; LD BC,0180; DI</code>. Setting <code>R</code> to zero first makes
+the key sequence repeatable, but only if the code runs exactly as written. The game follows as headerless
+flag-<code>00</code> blocks at about 560&ndash;595/1,120&ndash;1,190&nbsp;T.</p>
+<h4>How it is defeated</h4>
+<p>Reproduce the <code>R</code> sequence (or run the decrypter untouched), and the result is a simple turbo loader.
+Several Players tapes carry the same loader but record the data at ROM speed, so they are not really turbo tapes at all.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- NOVALOAD -->
+<section class="loader">
+<h2>Novaload 48 and LazerLoad 48</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>1984&ndash;85</dd>
+  <dt>Author</dt><dd>Graham "Jedi" Mason, for PSS ("PROGRAM PROTECTED BY NOVALOAD 48 WRITTEN BY GRAHAM (JEDI) MASON FOR PSS 1984/5")</dd>
+  <dt>Used by</dt><dd>PSS: <em>Swords &amp; Sorcery</em>, <em>The Covenant</em>, <em>Theatre Europe</em>; as "LazerLoad 48": <em>Macadam Bumper</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>After the BASIC, turbo blocks with flag <code>07</code> follow, with ROM pilot and sync but short pilots (900&ndash;1200
+pulses) and bits about 1.27 times ROM speed (about 660/1320&nbsp;T). The first is a 22-byte block of code
+(<code>DI; XOR A; LD DE,FFFF; &hellip;</code>), then the screen and the game. LazerLoad 48 is the same loader under another name
+("Protected By LazerLoad 48 &hellip; Written By Jedi Of Pss"). Its first block ends with a jump into the 48K ROM's
+<code>NEW</code> routine at <code>11CB</code>, so the original tape does not work on a 128K machine's ROM.</p>
+<h4>How it is defeated</h4>
+<p>A short, unencrypted turbo loader: run it and capture the game. The converted tape no longer calls into the 48K
+ROM, so it also runs on the +2 and +3.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- BUSY SOFT -->
+<section class="loader">
+<h2>Busy soft loader</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>late 1980s to early 1990s</dd>
+  <dt>Author</dt><dd>Slavom&iacute;r Lab&scaron;k&yacute; ("Busy soft"), Czechoslovakia</dd>
+  <dt>Used by</dt><dd>Ultrasoft, Fuxoft and Proxima: <em>Quadrax</em>, <em>Kliatba noci</em>, <em>Tetris 2</em>, <em>Jet-Story</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>ROM-speed blocks with 20-byte headers (instead of the standard 17) and odd names, and a BASIC program whose machine
+code decrypts the loader with the refresh register. The non-standard headers alone stop the ROM loader and most
+copiers. <em>Quadrax</em> goes much further: its game code is decrypted at run time through eight or more chained
+layers.</p>
+<h4>How it is defeated</h4>
+<p>Run the loader and capture the game. Some games then wait for a key ("Stla&ccaron;te kl&aacute;vesu"). Chained
+run-time decryption such as <em>Quadrax</em>'s cannot be patched afterwards, because changing one encrypted byte
+breaks every later layer.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- MIKRO-GEN -->
+<section class="loader">
+<h2>Mikro-Gen loader and Hyper-Loading</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>Hyper-Loading 1983&ndash;84; later loader 1985&ndash;86</dd>
+  <dt>Author</dt><dd>Mikro-Gen (individual author not known)</dd>
+  <dt>Used by</dt><dd>Hyper-Loading: <em>Laserwarp</em>, <em>Air Traffic Control</em>; later: <em>Pyjamarama</em>, <em>Automania</em>,
+  <em>Stainless Steel</em>, <em>Three Weeks in Paradise</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>Both are copies of the ROM's <code>LD-BYTES</code> with the edge delay changed, and with every error leading to
+<code>JP NC,0000</code>, a reset, so a failed load cannot be broken into. <strong>Hyper-Loading</strong> loads all of
+memory from <code>4000</code> to <code>FFFF</code> in one block at bits 478/839&nbsp;T. The <strong>later loader</strong>
+(bits about 595/1190&nbsp;T) loads a screen and the game. The 128K version of <em>Three Weeks in Paradise</em> loads a
+block that runs past the end of memory, through the ROM area and into the screen, then sums what it reads back. The
+16K that "lands" on the ROM is a copy of the Sinclair 128's ROM 1, so the sum only matches on that machine.</p>
+<h4>How it is defeated</h4>
+<p>An ordinary emulator ignores writes to ROM, so the sum fails. The converter instead records the writes into the
+ROM area and, when they match the ROM almost exactly, lets them stand and reruns the load. The game then checks out
+and converts. The resetting error handler only matters to a hacker, who must avoid triggering it.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- MICROSPHERE -->
+<section class="loader">
+<h2>Microsphere loader</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>mid 1980s</dd>
+  <dt>Author</dt><dd>Microsphere (individual author not known)</dd>
+  <dt>Used by</dt><dd><em>Skool Daze</em>, <em>Back to Skool</em>, <em>Sky Ranger</em>, <em>Contact Sam Cruise</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>A 333-byte BASIC program whose code decrypts the loader, then the whole game as a single 82,109-byte block at bits
+426/839&nbsp;T, which is fast and uneven.</p>
+<h4>How it is defeated</h4>
+<p>Let the decrypter and loader run, then capture. It needs no special handling.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- MICROMEGA -->
+<section class="loader">
+<h2>Micromega</h2>
+<dl class="facts">
+  <dt>Year</dt><dd>1984</dd>
+  <dt>Author</dt><dd>Micromega (individual author not known)</dd>
+  <dt>Used by</dt><dd><em>Jasper</em>, <em>Braxx Bluff</em>, <em>Kentilla</em>, <em>A Day in the Life</em>; the <em>Jasper</em> demo on
+  <em>Personal Computer Games</em> issue 13 (December 1984)</dd>
+</dl>
+<h4>How it works</h4>
+<p>A CODE header with a deliberately invalid type byte, then a 600&ndash;940-byte loader that first sums itself
+(<code>ADD HL,DE &hellip; SBC HL,DE; JP Z</code>) and continues only if the sum is right. It loads a 16-byte header (name and
+block count), then N blocks of 3510 bytes. Each block advances the load address by only 3500 bytes, so consecutive blocks
+overlap by 10 bytes. The screen shows "Loading: NAME nn" with the count in hexadecimal. Errors jump to <code>0000</code>.
+The blocks vary in speed (855/1710, 673/1346 and 647/1294&nbsp;T), and the loader accepts them all.</p>
+<h4>How it is defeated</h4>
+<p>Leave the self-checksum intact and capture after the last block.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- SOFTWARE PROJECTS -->
+<section class="loader">
+<h2>Software Projects loader</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>mid 1980s</dd>
+  <dt>Author</dt><dd>Software Projects (individual author not known)</dd>
+  <dt>Used by</dt><dd><em>Lode Runner</em>, <em>B.C.'s Quest for Tires</em>, <em>Learning with Leeper</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>BASIC code moves a loader to <code>FF03</code>, which reads all of memory (<code>4000&ndash;FFFB</code>) as one
+headerless block with a 10-pulse sync and bits about 780/1170&nbsp;T. It flashes the border and resets on BREAK. The real
+protection comes after loading. The game is decrypted by a routine whose pointer walks through <em>all</em> of memory,
+including the ROM, and adds the words it finds into the code. The ROM is part of the key, so on a +2 or +3 the game
+decrypts into garbage, and even the original tape fails there. The games also ask for a code from a printed code book
+("Enter the code from square E3 on page 9").</p>
+<h4>How it is defeated</h4>
+<p>Run the decryption on a 48K ROM and continue until the game is decrypted. Then answer the code-book question at the point where
+the answer is compared (forcing the comparison to succeed) and capture the game after the check. The converted tape
+contains the game already decrypted and without the code-book question, so it runs on all three machines.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- JET-LOAD -->
+<section class="loader">
+<h2>Jet-Load</h2>
+<dl class="facts">
+  <dt>Year</dt><dd>1985</dd>
+  <dt>Author</dt><dd>Sigmasoft ("'JET-LOAD' (c) 1985 SIGMASOFT")</dd>
+  <dt>Used by</dt><dd>Central Solutions: <em>Dungeon Dare</em>, <em>Classroom Chaos</em>, <em>Prelude</em>, <em>Just Imagine</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>A CODE block named "JET" followed by the <code>LOAD</code> token holds a copy of the ROM's <code>LD-BYTES</code> with
+its calls relocated and its timing constants changed (<code>LD B,B2</code> becomes <code>LD B,71</code>), followed by
+its own load sequence. The game loads in turbo blocks at bits of about 510&ndash;550/1050&ndash;1100&nbsp;T.</p>
+<h4>How it is defeated</h4>
+<p>It is a plain speed-changed ROM loader with no cipher, so it can be run or reimplemented directly.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- FLASH LOAD -->
+<section class="loader">
+<h2>Flash Load</h2>
+<dl class="facts">
+  <dt>Year</dt><dd>1986</dd>
+  <dt>Author</dt><dd>Not known (New Generation Software)</dd>
+  <dt>Used by</dt><dd><em>Cliff Hanger</em> (New Generation), <em>The Great Fire of London</em> (Rabbit)</dd>
+</dl>
+<h4>How it works</h4>
+<p>BASIC line 99 runs <code>RANDOMIZE USR (PEEK 23637+256*PEEK 23638+5)</code>, which calls code hidden in line 100. Line
+100's stated length is zero, so it lists as empty. The code copies its own <code>LD-BYTES</code> (bits 543/839&nbsp;T) high in
+memory and loads the game. <em>The Great Fire of London</em> keeps "Flash load" as a menu option for saving and loading its
+maps.</p>
+<h4>How it is defeated</h4>
+<p>Find the hidden line, or just run the loader. <em>The Great Fire of London</em> keeps its stack among the system
+variables, so the rewritten tape must restore those too.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- THE EDGE -->
+<section class="loader">
+<h2>The Edge</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>1986&ndash;87</dd>
+  <dt>Author</dt><dd>The Edge (individual author not known)</dd>
+  <dt>Used by</dt><dd><em>Starbike</em>, <em>Psytraxx</em>, <em>Brian Bloodaxe</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>A 292-byte BASIC copies 256 bytes of code to <code>FF00</code> (<code>LDIR; JP FF00</code>). That code sets the stack
+to <code>FFFF</code> and loads the blocks listed in a small table, using the ROM's own edge routine with its own constants:
+no flag byte, pilots of only 250 pulses, and bits of 550/1100&nbsp;T. On an error it prints "LD ERR" and stops.</p>
+<h4>How it is defeated</h4>
+<p>Run it. <em>Brian Bloodaxe</em> shows a real bug of the original. Its copy to <code>FF00</code> runs over the
+BASIC stack, and if the frame interrupt arrives during the copy, it overwrites part of the loader, about one time in
+sixteen. Moving the interrupt by a quarter of a frame gets past it.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- UNILODE -->
+<section class="loader">
+<h2>UnilODE</h2>
+<dl class="facts">
+  <dt>Year</dt><dd>1986</dd>
+  <dt>Author</dt><dd>Oxford Digital Enterprises ("UnilODE (c)1986 ODE")</dd>
+  <dt>Used by</dt><dd>Domark: <em>Trivial Pursuit</em> (Genus, Baby Boomer, Young Players, A New Beginning)</dd>
+</dl>
+<h4>How it works</h4>
+<p>The main program loads normally. UnilODE is the routine inside it that reads the <em>question tapes</em>. These are
+recorded as sets of turbo blocks (short pilots of about 12 pulses, bits about 472/945&nbsp;T), each set announced by a
+271&ndash;273-byte block. The routine searches the tape for the requested set ("Searching&hellip; Found"), draws a progress
+bar, and checks parity and a checksum.</p>
+<h4>How it is defeated</h4>
+<p>The main program converts like any other, and the converted program still reads the original question tapes.
+The question tapes themselves are data, not programs, and are used as they are.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- HAXPOC -->
+<section class="loader">
+<h2>Haxpoc-Lock</h2>
+<dl class="facts">
+  <dt>Year</dt><dd>1987</dd>
+  <dt>Authors</dt><dd>C. Smith, J. Bean and D. Austin (from the text in the loader: "HAXPOC-LOCK 1987 C.SMITH,J.BEAN,D.AUSTIN")</dd>
+  <dt>Used by</dt><dd>Domark: <em>Star Wars</em> (Vektor Graphix)</dd>
+</dl>
+<h4>How it works</h4>
+<p>The BASIC's <code>REM</code> carries the authors' names and a joke ("NO MORE 2E'S LEFT!"). The whole game follows as a
+single turbo block of 66&ndash;70K. One release records it at near-normal speed on side 1 (bits 819/1637&nbsp;T) and at turbo
+speed on side 2 (617/1234&nbsp;T).</p>
+<h4>How it is defeated</h4>
+<p>Run the loader and capture the game, which starts at <code>E000</code>.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- CRL -->
+<section class="loader">
+<h2>Injectaload and Excelerator</h2>
+<dl class="facts">
+  <dt>Year</dt><dd>1987</dd>
+  <dt>Authors</dt><dd>Injectaload: not known; Excelerator: "Coded By Merlin"</dd>
+  <dt>Used by</dt><dd>CRL: <em>3D Game Maker</em>, <em>Book of the Dead</em>, <em>Ninja Hamster</em> (Injectaload); <em>Jack the
+  Ripper</em>, <em>The Last Mohican</em>, <em>Loads of Midnight</em>, <em>Outcast</em> (Excelerator)</dd>
+</dl>
+<h4>How it works</h4>
+<p>A BASIC program, a second BASIC program carrying code, a 1002-byte flag-<code>07</code> block at ROM speed, then the game as
+one turbo block of about 55K at double speed (bits 582/1164&nbsp;T). The Excelerator's BASIC jokes about
+"Cracking Any Speedlock Program Which is Dead Dead Easy". Several CRL text adventures hold two complete programs on one side,
+each with its own loader; the second asks for a password from the first.</p>
+<h4>How it is defeated</h4>
+<p>Each program on the side is converted separately, the second one by playing the tape from where its own loader
+starts.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- RQF -->
+<section class="loader">
+<h2>Really-quite-fast loader</h2>
+<dl class="facts">
+  <dt>Year</dt><dd>1988</dd>
+  <dt>Author</dt><dd>Mark Incley ("Really-quite-fast loader. Written by Mark Incley 1988")</dd>
+  <dt>Used by</dt><dd>Gremlin Graphics: <em>Gary Lineker's Superskills</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>A 258-byte CODE block at 49152 disables interrupts, moves the stack to the top of memory, blacks out the screen, then
+loads turbo blocks (bits 582/1164&nbsp;T) with tiny three-byte marker blocks between them.</p>
+<h4>How it is defeated</h4>
+<p>A plain fast loader: run it and capture the game.</p>
+</section>
+
+<!-- ---------------------------------------------------------------- ZYDROLOAD -->
+<section class="loader">
+<h2>Zydroload</h2>
+<dl class="facts">
+  <dt>Years</dt><dd>1989&ndash;90</dd>
+  <dt>Author</dt><dd>Isidro Gilabert, "Zydro" (New Frontier, Spain)</dd>
+  <dt>Used by</dt><dd>Infogrames, Dro Soft and others: <em>The Light Corridor</em>, <em>Magic Johnson's Basketball</em>,
+  <em>Hostages</em>, <em>North &amp; South</em>, <em>Time Out</em></dd>
+</dl>
+<h4>How it works</h4>
+<p>A ROM-speed CODE loader ("by Zydro"), then turbo blocks (pilot 1700&nbsp;T, bits 595/1190&nbsp;T) in pairs: an 11-byte header
+block and its data, with flag bytes <code>AA</code>, <code>BB</code>, <code>CC</code>, &hellip; The edge routine sets the border
+colour from the refresh register (<code>LD A,R; AND 7; OR 8; OUT (FE),A</code>), which gives the loader its shimmering border. A
+128K part may follow a "stop the tape if 48K" marker.</p>
+<h4>How it is defeated</h4>
+<p>The single-load games convert directly. Several Zydroload games (<em>Time Out</em>, <em>Hostages</em>, <em>North &amp; South</em>)
+load each stage from tape during play, searching for it by number ("TENGO / BUSCO"). Their first part converts, but the
+later stages still need the tape.</p>
+</section>
+
+<!-- ====================================================================== PART 3 -->
+<h1 class="pagebreak">Part 3 &mdash; Beyond the tape</h1>
+
+<h2>Lenslok, code books and security cards</h2>
+<p>Some publishers added a check that no tape copy could reproduce: a question that needs something printed or physical
+from the box.</p>
+<ul>
+  <li><strong>Lenslok</strong> was a small plastic prism. The game draws two scrambled letters on screen, which can only be read
+  through the lens, and the player types them. It was used on Firebird's <em>Elite</em> and on Digital Integration's
+  <em>Tomahawk</em> and <em>TT Racer</em>. Famously, some copies of Spectrum <em>Elite</em> shipped with the wrong lens.</li>
+  <li><strong>Security cards</strong>: <em>ATF</em> and <em>Bobsleigh</em> show "SECURITY CODE = nn" on the title screen, and the
+  answer is printed on a card.</li>
+  <li><strong>Code books</strong>: the Software Projects games ask for the code from a numbered square on a page of a
+  printed book.</li>
+</ul>
+<h4>How they are defeated</h4>
+<p>These checks are ordinary game code that compares the typed answer with the right one, so they can be removed by
+making the comparison succeed. Where the check also changes what happens next, the method is to run the original past
+the check and capture the game there. <em>Tomahawk</em>'s Lenslok routine, on success, decrypts the rest of the game and
+changes its own return address, and the loader checksums all of memory beforehand, so the check cannot simply be
+patched out. Instead, the checking routine is answered as if the right code had been typed, and the converted tape
+starts at the first instruction after it. The resulting tapes need no lens, card or book.</p>
+
+<h2>Summary table</h2>
+<table>
+<tr><th>Loader</th><th>Year</th><th>Author</th><th>Main protection</th></tr>
+<tr><td>Speedlock</td><td>1984&ndash;c.1990</td><td>David Aubrey-Jones, David Looker</td><td>layered R-keyed decrypters, turbo stages, lead-in and parameter-block checks</td></tr>
+<tr><td>Speedlock Associates</td><td>1987&ndash;88</td><td>Speedlock Associates</td><td>Speedlock type 7 loader, six-pass decryption</td></tr>
+<tr><td>Alkatraz</td><td>1986; 1990&ndash;91</td><td>A. Dunmore, J. Wood, J. Bayliffe</td><td>uneven bit timings; v2: XOR-encrypted stub, misleading BASIC</td></tr>
+<tr><td>Bleepload</td><td>mid&ndash;late 1980s</td><td>not known</td><td>~190 short headerless blocks, printer-buffer code</td></tr>
+<tr><td>Softlock</td><td>1984&ndash;85; 1988</td><td>not known</td><td>screen-summed key; floating-bus XOR</td></tr>
+<tr><td>Cyberload</td><td>v1.1</td><td>Adrian Singh</td><td>custom flag-07 loader, one large block</td></tr>
+<tr><td>Power-Load 48</td><td>1984</td><td>Incentive ("TAG")</td><td>encrypted loader, gapless double-speed stream</td></tr>
+<tr><td>Elite Uni-Loader</td><td>mid&ndash;late 1980s</td><td>not known</td><td>numbered headerless blocks</td></tr>
+<tr><td>Gargoyle / FTL</td><td>1986&ndash;88</td><td>Gargoyle Games</td><td>flag-99 turbo blocks, full-memory loads</td></tr>
+<tr><td>Gremlin Turbo / Gremlin 2</td><td>1985&ndash;87</td><td>Gremlin Graphics</td><td>double speed; pulse-pair timing, no flag byte</td></tr>
+<tr><td>Search Loader / MultiLoad</td><td>1985; 1987&ndash;88</td><td>David G. Cooke (with Steve Marsden)</td><td>hidden code, flag-19 block, screen-summed key</td></tr>
+<tr><td>Chip Factory</td><td>1984</td><td>Steve Marsden, David Cooke</td><td>loader in a REM, headerless block</td></tr>
+<tr><td>Hewson Slowload</td><td>1987&ndash;88</td><td>Hewson</td><td>self-decrypting loader at FC00</td></tr>
+<tr><td>Paul Owens</td><td>1989&ndash;90</td><td>Paul Owens</td><td>flag-98 blocks, 2.16:1 bit ratio</td></tr>
+<tr><td>Digital Integration</td><td>1985&ndash;88</td><td>Digital Integration</td><td>BASIC-built loader, timed marker tones, Lenslok/codes</td></tr>
+<tr><td>Dinaload / Poliload</td><td>late 1980s</td><td>Dinamic</td><td>hundreds of tiny short-pilot blocks, passwords</td></tr>
+<tr><td>Players 1 / 2</td><td>late 1980s</td><td>Players</td><td>R-keyed decrypter, headerless turbo blocks</td></tr>
+<tr><td>Novaload / LazerLoad 48</td><td>1984&ndash;85</td><td>Graham "Jedi" Mason</td><td>short-pilot flag-07 turbo blocks</td></tr>
+<tr><td>Busy soft</td><td>late 1980s&ndash;early 1990s</td><td>Slavom&iacute;r Lab&scaron;k&yacute;</td><td>20-byte headers, R-keyed decrypter</td></tr>
+<tr><td>Mikro-Gen / Hyper-Loading</td><td>1983&ndash;86</td><td>Mikro-Gen</td><td>speed-changed LD-BYTES, reset on error, ROM-image sum</td></tr>
+<tr><td>Microsphere</td><td>mid 1980s</td><td>Microsphere</td><td>decrypted loader, one 82K block</td></tr>
+<tr><td>Micromega</td><td>1984</td><td>Micromega</td><td>self-checksum, overlapping blocks</td></tr>
+<tr><td>Software Projects</td><td>mid 1980s</td><td>Software Projects</td><td>ROM-keyed decryption, code book</td></tr>
+<tr><td>Jet-Load</td><td>1985</td><td>Sigmasoft</td><td>relocated, speed-changed LD-BYTES</td></tr>
+<tr><td>Flash Load</td><td>1986</td><td>not known</td><td>code hidden in a zero-length BASIC line</td></tr>
+<tr><td>The Edge</td><td>1986&ndash;87</td><td>The Edge</td><td>short pilots, no flag byte</td></tr>
+<tr><td>UnilODE</td><td>1986</td><td>Oxford Digital Enterprises</td><td>searching turbo question-tape reader</td></tr>
+<tr><td>Haxpoc-Lock</td><td>1987</td><td>C. Smith, J. Bean, D. Austin</td><td>one 66&ndash;70K turbo block</td></tr>
+<tr><td>Injectaload / Excelerator</td><td>1987</td><td>not known / "Merlin"</td><td>double-speed block, two programs per side</td></tr>
+<tr><td>Really-quite-fast</td><td>1988</td><td>Mark Incley</td><td>turbo blocks with marker blocks</td></tr>
+<tr><td>Zydroload</td><td>1989&ndash;90</td><td>Isidro Gilabert ("Zydro")</td><td>paired header/data turbo blocks, stage loading</td></tr>
+</table>
+
+<h2>Sources and further reading</h2>
+<ul class="small">
+  <li>Text and code inside the original loaders (the authors' names, dates and copyright notices quoted in this document),
+  examined on tape images from the World of Spectrum archive (worldofspectrum.org) and Spectrum Computing
+  (spectrumcomputing.co.uk).</li>
+  <li>ZX-Deprotect, the author's open-source converter: github.com/4RCH4N63L-1111/ZX-Deprotect. Its README and source describe
+  each loader's detection and conversion in more detail.</li>
+  <li>Jon North, "How to Hack", <em>Your Sinclair</em> (Speedlock and Softlock articles; Softlock in issue 64).</li>
+  <li>Lerm Tape Copier and Tape Utility manuals (1983&ndash;86), on Spectrum Computing.</li>
+  <li>"Speedlock", Wikipedia and CPCWiki (cpcwiki.eu): authors and first use on <em>Daley Thompson's Decathlon</em>.</li>
+  <li>"Bleepload", CPCWiki and the Bird Sanctuary (birdsanctuary.co.uk): the name and Telecomsoft's loaders.</li>
+  <li>"Federation Against Software Theft", Wikipedia: founded in the UK in 1984.</li>
+  <li>CRASH magazine on Lenslok and <em>Elite</em> (crashonline.org.uk).</li>
+</ul>
+
+<p class="note">All trademarks and game titles belong to their respective owners. The loaders are described for
+historical study and software preservation.</p>
+
+</body>
+</html>
